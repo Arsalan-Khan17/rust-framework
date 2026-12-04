@@ -44,7 +44,7 @@ let url = route!(users::show, 1)?; // "http://example.com/users/1"
 
 `route!` returns a `laravel::Result` because the handler might not be registered on a route, or a required parameter might be missing. In a handler, `?` turns that failure into an [error](errors.md) response. When you need a function rather than a macro, like inside generic code, call `url::route(handler, params)` directly.
 
-In a template, pass the handler's path as a string instead: `{{ route("users::show", user) }}`. To learn more about generating links in views, check out the templates guide's section on [URLs](templates.md#urls). If you'd like to redirect the user to a route from a handler, return [`redirect!`](responses.md#redirecting-to-routes), which accepts the same parameters.
+In a template, pass the handler's path as a string instead: `{{ route("users::show", user) }}`. When your code only has that string, as another template engine does, `url::route_named("users::show", params)` finds the route the same way: by the handler's path, or any end of it after a `::`. To build its parameters from values only known at run time, use `url::Params::default().push(1).with("tab", "comments")`. To learn more about generating links in views, check out the templates guide's section on [URLs](templates.md#urls). If you'd like to redirect the user to a route from a handler, return [`redirect!`](responses.md#redirecting-to-routes), which accepts the same parameters.
 
 <a name="route-parameters"></a>
 ### Route parameters

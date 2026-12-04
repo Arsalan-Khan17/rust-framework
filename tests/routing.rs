@@ -566,6 +566,69 @@ async fn optional_routes_generate_unambiguous_urls() {
     .await;
 }
 
+mod named {
+    pub async fn index() {}
+    pub async fn show() {}
+
+    pub mod admin {
+        pub async fn show() {}
+    }
+}
+
+#[tokio::test]
+async fn routes_are_found_by_the_end_of_their_handlers_paths() {
+    let app = configure(|route| {
+        route.get("/posts", named::index);
+        route.get("/posts/{post}/{tab?}", named::show);
+        route.get("/admin/posts/{post}", named::admin::show);
+    })
+    .create();
+    app.scope(async || {
+        assert_eq!(
+            laravel::url::route_named("http::routing::named::index", ()).unwrap(),
+            "http://example.com:8000/posts"
+        );
+        assert_eq!(
+            laravel::url::route_named("index", [("page", 2)]).unwrap(),
+            "http://example.com:8000/posts?page=2"
+        );
+        assert_eq!(
+            laravel::url::route_named("admin::show", 3).unwrap(),
+            "http://example.com:8000/admin/posts/3"
+        );
+        assert_eq!(
+            laravel::url::route_named("named::show", (1, "comments")).unwrap(),
+            "http://example.com:8000/posts/1/comments"
+        );
+
+        // Parameters built at run time, positional and named together.
+        let params = laravel::url::Params::default()
+            .push(1)
+            .with("tab", "comments")
+            .with("highlight", "a b");
+        assert_eq!(
+            laravel::url::route_named("named::show", params).unwrap(),
+            "http://example.com:8000/posts/1/comments?highlight=a+b"
+        );
+        assert_eq!(
+            laravel::url::route(named::show, laravel::url::Params::default().push(1)).unwrap(),
+            "http://example.com:8000/posts/1"
+        );
+
+        assert_eq!(
+            laravel::url::route_named("show", 1).unwrap_err().to_string(),
+            "`show` could be the handler of more than one route: name more of its path, such as \
+             `http::routing::named::admin::show` or `http::routing::named::show`"
+        );
+        assert_eq!(
+            laravel::url::route_named("users::show", 1).unwrap_err().to_string(),
+            "no route's handler is `users::show`: did you mean `http::routing::named::admin::show`, \
+             `http::routing::named::show`?"
+        );
+    })
+    .await;
+}
+
 async fn comment() {}
 
 #[tokio::test]
